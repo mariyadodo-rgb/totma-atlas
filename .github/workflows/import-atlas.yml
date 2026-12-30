@@ -1,0 +1,106 @@
+name: Import verified Totma atlas
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-atlas.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'mariyadodo-rgb/totma-atlas' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import only into an empty project
+        run: |
+          set -euo pipefail
+          test ! -e app && test ! -e index.html && test ! -e README.md || exit 0
+          mkdir -p app/assets
+          base='https://totma-atlas.leanladle66.chatgpt.site'
+          files='app.js assets/church.jpg assets/estate.jpg assets/fox.png assets/fox.svg assets/gerb.png assets/history.jpg assets/historycraft.jpg assets/historyhall.jpg assets/monastery.jpg assets/navdetail.jpg assets/navigation.jpg assets/patron1.jpg assets/patron2.jpg assets/patron3.jpg assets/river1.jpg assets/river2.jpg assets/salt.jpg assets/seafarers.jpg assets/totma.png fox.js geo.js style.css'
+          for file in $files; do
+            echo "Copying $file"
+            curl -fsS --proto '=https' --max-time 35 --retry 2 "$base/$file" -o "app/$file"
+          done
+          (cd app && cat $files) | sha256sum | grep -q '^d1240c3383b64f284eb6bc12e03dd2370054aa92dce44007630d4df6606b9d39 '
+          echo 'All 23 downloaded files verified.'
+          sed -i 's/Частный учебный путеводитель/Учебный путеводитель/' app/app.js
+          cat > app/index.html <<'HTML'
+          <!doctype html><html lang="ru"><head>
+          <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+          <meta name="theme-color" content="#fcfeff"><title>Тотьма · Время открытий</title>
+          <meta name="description" content="46 мест Тотьмы, прогулки и план путешествия с учётом дороги."><link rel="icon" type="image/svg+xml" href="assets/fox.svg"><link rel="stylesheet" href="style.css">
+          <script defer src="geo.js"></script><script defer src="fox.js"></script><script defer src="app.js"></script></head><body>
+          <main id="map" aria-label="Карта Тотьмы" tabindex="0"><canvas></canvas><div id="pins"></div></main>
+          <header><div class="brand-group"><button class="brand" data-tab="0"><span>Тотьма<small>Время открытий</small></span></button></div><nav></nav><button id="fav" data-tab="4"></button></header>
+          <aside><button id="handle" aria-label="Развернуть или свернуть список"><i></i></button><div id="panel"></div></aside>
+          <div id="controls"></div><div id="scale"></div><div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <button data-tab="3">Источники</button></div>
+          <dialog><button id="close" aria-label="Закрыть">×</button><div id="viewer"></div></dialog><div role="status" id="toast"></div>
+          </body></html>
+          HTML
+          cat > index.html <<'HTML'
+          <!doctype html>
+          <html lang="ru"><head>
+          <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Тотьма · Время открытий</title>
+          <link rel="icon" href="app/assets/fox.svg" type="image/svg+xml">
+          <link rel="canonical" href="https://mariyadodo-rgb.github.io/totma-atlas/app/index.html">
+          <script>location.replace('./app/index.html'+location.search+location.hash)</script>
+          <noscript><meta http-equiv="refresh" content="0;url=./app/index.html"></noscript>
+          </head><body><a href="./app/index.html">Открыть путеводитель по Тотьме</a></body></html>
+          HTML
+          cat > README.md <<'DOC'
+          # Тотьма. Время открытий
+
+          [Открыть интерактивный путеводитель](https://mariyadodo-rgb.github.io/totma-atlas/app/index.html)
+
+          Карта Тотьмы для прогулок и планирования поездки. Нажмите на зимнюю панораму, чтобы увидеть первый маршрут от Музея мореходов к Сухоне. Нажатие на лису меняет её позу.
+
+          ## Что внутри
+
+          - 46 мест и шесть пешеходных маршрутов с остановками и расчётной длиной.
+          - Поиск, фильтры, фотографии, подсветка точек и избранное.
+          - План на один–пять дней с учётом дороги, ночёвок и выбора гида.
+          - Скачивание плана поездки и списка избранных мест.
+
+          Избранное и настройки остаются в браузере посетителя. Доступ к местоположению запрашивается по кнопке «Где я». Время в пути и продолжительность прогулок ориентировочные. Перед поездкой проверьте расписание и условия посещения музеев.
+
+          ## Как запустить
+
+          Сайт работает на HTML, CSS и JavaScript без сборки и внешних библиотек. Для локального просмотра запустите в корне проекта `python -m http.server 8000` и откройте [локальную страницу](http://localhost:8000/app/index.html). Для GitHub Pages используется корень ветки `main`.
+
+          В папке [app](app/) находятся код и данные. Карта, объекты и линии маршрутов хранятся в [geo.js](app/geo.js), анимация лисы в [fox.js](app/fox.js), фотографии в [assets](app/assets/).
+
+          ## Источники и права
+
+          Карта и расчётные маршруты основаны на данных [© участников OpenStreetMap](https://www.openstreetmap.org/copyright) за декабрь 2026 года. Геоданные на основе OpenStreetMap распространяются по [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Региональная схема построена по материалам [Natural Earth](https://www.naturalearthdata.com/).
+
+          Сведения о местах взяты с [туристического портала Вологодской области](https://travel-vologda.ru/napravleniya/totma/), [сайта турцентра Тотьмы](https://tourism-totma.ru/) и [Тотемского музейного объединения](https://totmamuz.ru/). Путеводитель подготовлен в рамках учебного проекта по маркетингу территорий.
+
+          Права на снимки сохраняются за их авторами. [Источники фотографий и эмблемы](app/assets/SOURCES.md).
+          DOC
+          cat > app/assets/SOURCES.md <<'DOC'
+          # Фотографии и эмблема
+
+          Файлы из материалов проекта: зимняя панорама (totma.png), скульптура лисицы на набережной (fox.png) и герб (gerb.png). Для эмблемы fox.svg и анимации использован силуэт лисы с герба.
+
+          - [Монастырь](https://commons.wikimedia.org/wiki/File:Корпус_нстоятельский.jpg) (monastery.jpg). JIOPKA, 2019, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+          - [Набережная Кускова](https://dr-urban.ru/gallery/?city=Тотьма) (river1.jpg, river2.jpg). Проект Россия / Dr.Urban.
+
+          ## Тотемское музейное объединение
+
+          - [Музей мореходов](https://totmamuz.ru/kuskovmuseum/) (seafarers.jpg)
+          - [Краеведческий музей](https://totmamuz.ru/kraevedcheskij-muzej/) (history.jpg, historyhall.jpg, historycraft.jpg)
+          - [Навигация](https://totmamuz.ru/antresolmuseum/) (navdetail.jpg, navigation.jpg)
+          - [Дом мецената](https://totmamuz.ru/kulturno-delovoj-centr-dom-mecenata/) (patron1.jpg, patron2.jpg, patron3.jpg)
+          - [Усадьба Холодиловых](https://totmamuz.ru/kholodilov/) (estate.jpg)
+          - [Входоиерусалимский храм](https://totmamuz.ru/seafahrersmuseum/) (church.jpg)
+          - [Музей соли](https://totmamuz.ru/saltmuseum/) (salt.jpg)
+          DOC
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add app README.md index.html
+          git commit -m 'Тотьма. Время открытий — карта, маршруты и фотографии'
+          git push origin HEAD:main
